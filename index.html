@@ -92,6 +92,18 @@ body.l0 .mk.sehir .lbl{font-size:14px;font-weight:bold;letter-spacing:.05em}
 #toast{position:absolute;z-index:1200;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(24,20,14,.95);color:var(--parch);border:1px solid var(--gold2);padding:6px 12px;border-radius:8px;font-size:13px;display:none}
 kbd{font:inherit;font-size:10px;opacity:.7;border:1px solid currentColor;border-radius:3px;padding:0 3px;margin-left:3px}
 #legend{display:none;padding:6px 0 0;font-size:12px;color:#d9c9a0}#legend.show{display:block}#legend span{display:inline-flex;align-items:center;margin:0 10px 3px 0}#legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:5px}
+.pin{width:28px;height:28px;border-radius:50%;border:2px solid #f3e7c9;box-shadow:0 1px 5px rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.pin.dm{border-style:dashed;border-color:#ff9d8f}
+.pin svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.pin:hover{transform:scale(1.15)}
+#pinp{display:none}#pinp.show{display:block}
+#plegend{display:none;padding:6px 0 0;font-size:12px;color:#d9c9a0}#plegend.show{display:block}
+#plegend span{display:inline-flex;align-items:center;margin:0 10px 3px 0;cursor:pointer}#plegend span.off{opacity:.35;text-decoration:line-through}
+#plegend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.pf label{display:block;margin:6px 0;font-size:12px;color:#7a6330;letter-spacing:.05em}
+.pf input:not([type=checkbox]),.pf select,.pf textarea{display:block;width:100%;margin-top:2px;padding:5px 7px;border:1px solid var(--gold2);border-radius:5px;background:#fffaf0;font:inherit;font-size:13px;color:var(--ink)}
+.pfb{margin-top:8px;display:flex;gap:6px}.pfb button{cursor:pointer;font:inherit;font-size:12px;padding:3px 8px;border-radius:5px;border:1px solid var(--gold2);background:#3b2a0e;color:var(--parch)}
+.pf .chk{display:flex;gap:6px;align-items:center;color:var(--red)}
 </style>
 </head>
 <body class="l0">
@@ -112,9 +124,13 @@ kbd{font:inherit;font-size:10px;opacity:.7;border:1px solid currentColor;border-
       <button class="btn" id="bHex">Hex katmanı <kbd>H</kbd></button>
       <button class="btn" id="bTrv">Seyahat hesapla <kbd>T</kbd></button>
       <button class="btn" id="bReg">Bölgeler <kbd>R</kbd></button>
+      <button class="btn" id="bPin">Pin Ekle <kbd>P</kbd></button>
+      <button class="btn" id="bPinV">Pinler <kbd>N</kbd></button>
       <button class="btn" id="bEdt">Arazi düzenle <kbd>E</kbd></button>
     </div>
     <div id="legend"></div>
+    <div id="plegend"></div>
+    <div id="pinp"><div class="note" style="margin:6px 0 0">Bir tür seçin, haritada yere tıklayın. Pini sürükleyerek taşıyın; tıklayarak düzenleyin.</div><div class="brush" id="pinTypes"></div><div class="btns"><button class="btn sm" id="pExp">Dışa aktar</button><button class="btn sm" id="pImp">İçe aktar</button><button class="btn sm" id="pRst">Sıfırla</button></div></div>
     <div id="trv">
       <div class="btns" style="margin-bottom:6px"><button class="btn sm on" id="meAuto">Otomatik rota</button><button class="btn sm" id="meDraw">Elle çiz (sürükle)</button></div>
       <div class="pt"><span>Başlangıç: <b id="tS">—</b></span><span>Varış: <b id="tE">—</b></span></div>
@@ -136,6 +152,8 @@ kbd{font:inherit;font-size:10px;opacity:.7;border:1px solid currentColor;border-
 <script src="data/settlements.js"></script>
 <script src="data/hexes.js"></script>
 <script src="data/regions.js"></script>
+<script src="data/pins.js"></script>
+<script src="data/dm-pins.js" onerror="void 0"></script>
 <script src="data/dm.js" onerror="void 0"></script>
 <script>
 (function(){
@@ -304,11 +322,11 @@ function renderTravel(){
 function setPoint(h){if(terrOf(h[0],h[1])==='su'){toast('Burası su / deniz hex\'i');return;}if(!P.s||(P.s&&P.e)){P.s=h;P.e=null;}else P.e=h;renderTravel();}
 function setMethod(m){P.method=m;P.s=P.e=null;P.path=[];document.getElementById('meAuto').classList.toggle('on',m==='auto');document.getElementById('meDraw').classList.toggle('on',m==='draw');renderTravel();}
 function setMode(m){mode=(mode===m)?null:m;
-  document.getElementById('bTrv').classList.toggle('on',mode==='travel');document.getElementById('bEdt').classList.toggle('on',mode==='edit');
+  document.getElementById('bTrv').classList.toggle('on',mode==='travel');document.getElementById('bEdt').classList.toggle('on',mode==='edit');document.getElementById('bPin').classList.toggle('on',mode==='pin');document.getElementById('pinp').classList.toggle('show',mode==='pin');
   document.getElementById('trv').classList.toggle('show',mode==='travel');document.getElementById('edt').classList.toggle('show',mode==='edit');
   if(mode==='travel'){hexOn=true;document.getElementById('bHex').classList.add('on');}
   if(mode!=='travel'){P.s=P.e=null;P.path=[];renderTravel();}
-  refreshHex();map.getContainer().style.cursor=mode?'crosshair':'';}
+  refreshHex();renderPins();map.getContainer().style.cursor=mode?'crosshair':'';}
 function toggleHex(){hexOn=!hexOn;document.getElementById('bHex').classList.toggle('on',hexOn);refreshHex();}
 document.getElementById('bHex').onclick=toggleHex;
 document.getElementById('bTrv').onclick=()=>setMode('travel');
@@ -347,7 +365,7 @@ cont.addEventListener('mousedown',e=>{
 },true);
 document.addEventListener('mousemove',e=>{if(!drag)return;if(drag==='draw'){addToPath(hexAt(e));renderTravel();}else paintAt(e);});
 document.addEventListener('mouseup',()=>{if(drag){drag=null;lastK='';suppressClick=true;setTimeout(()=>suppressClick=false,50);}});
-map.on('click',e=>{if(suppressClick)return;const H2=hexOf(e.latlng.lng*K-OX,-e.latlng.lat*K-OY);if(!inGrid(H2[0],H2[1]))return;
+map.on('click',e=>{if(suppressClick)return;if(mode==='pin'){addPinAt(e.latlng);return;}const H2=hexOf(e.latlng.lng*K-OX,-e.latlng.lat*K-OY);if(!inGrid(H2[0],H2[1]))return;
   if(mode==='travel'){if(P.method==='auto')setPoint(H2);}else if(mode==='edit')paint(H2[0],H2[1]);});
 // --- bölgeler katmanı (sadece sınır çizgileri)
 const regLayer=L.layerGroup();let regOn=false;
@@ -357,10 +375,63 @@ const regLayer=L.layerGroup();let regOn=false;
 document.getElementById('legend').innerHTML=(window.CANAERUMAN_REGIONS||[]).map(R=>'<span><i style="background:'+R.renk+'"></i>'+esc(R.ad)+'</span>').join('');
 function toggleReg(){regOn=!regOn;document.getElementById('bReg').classList.toggle('on',regOn);document.getElementById('legend').classList.toggle('show',regOn);if(regOn)regLayer.addTo(map);else map.removeLayer(regLayer);}
 document.getElementById('bReg').onclick=toggleReg;
+// --- pinler (zindan, kale, kule, ...)
+const isDMq=/[?&]dm\b/.test(location.search);
+const PT={
+ zindan:['Dungeon','#7a3b8c','<path d="M4 17V9a6 6 0 0 1 12 0v8z"/><path d="M8 17v-6M12 17v-6"/>'],
+ kale:['Castle','#8a5a2b','<path d="M3 17V6h2.5v2h2V6h5v2h2V6H17v11z"/><path d="M8.5 17v-4h3v4"/>'],
+ kule:['Tower','#3b6ea5','<path d="M7 17V7H5.5V4h2v1.5H9V4h2v1.5h1.5V4h2v3H13v10z"/>'],
+ bina:['Building','#4f7d3a','<path d="M3.5 9.5 10 4l6.5 5.5"/><path d="M5 9v8h10V9"/><path d="M8.5 17v-4h3v4"/>'],
+ harabe:['Ruin','#6b6b6b','<path d="M4 17V9l2.5-2 1.5 2 2-3 2 3 1.5-2L16 9v8z"/>'],
+ tapinak:['Temple','#b88a1e','<path d="M3 8l7-4 7 4z"/><path d="M5.5 9v8M10 9v8M14.5 9v8M3.5 17h13"/>'],
+ magara:['Cave','#3a3a4a','<path d="M2.5 17c0-6 3-11 7.5-11s7.5 5 7.5 11z"/><path d="M7.5 17c0-3 1-5 2.5-5s2.5 2 2.5 5"/>'],
+ gecit:['Bridge / Pass','#2f8f8f','<path d="M2.5 11h15"/><path d="M4 11c1 4 3.5 5.5 6 5.5s5-1.5 6-5.5"/>'],
+ ilgi:['Point of Interest','#c0392b','<path d="m10 3 2.1 4.4 4.9.6-3.6 3.4.9 4.8L10 13.8 5.7 16.2l.9-4.8L3 8l4.9-.6z"/>'],
+ not:['Note','#555','<path d="M5 3.5h10v13H5z"/><path d="M7.5 7.5h5M7.5 10.5h5M7.5 13.5h3"/>']
+};
+let PINS=[],pinOn=true,pinType='zindan';const pinVis={},newPins=new Set(),pinMk={};
+Object.keys(PT).forEach(k=>pinVis[k]=true);
+const PKEY=isDMq?'canaeruman-pins-dm-v1':'canaeruman-pins-v1';
+function loadPins(){PINS=(window.CANAERUMAN_PINS||[]).concat(isDMq?(window.CANAERUMAN_DM_PINS||[]):[]).map(p=>Object.assign({},p));try{const j=JSON.parse(localStorage.getItem(PKEY)||'null');if(Array.isArray(j))PINS=j;}catch(e){}}
+function savePins(){try{localStorage.setItem(PKEY,JSON.stringify(PINS));}catch(e){}}
+function exportPins(){return {pins:PINS.map(p=>({id:p.id,tur:p.tur,ad:p.ad,not:p.not||'',x:p.x,y:p.y,dm:!!p.dm}))};}
+loadPins();
+const pinLayer=L.layerGroup().addTo(map);
+function pinIcon(p){const T=PT[p.tur]||PT.not;return L.divIcon({className:'',html:'<div class="pin'+(p.dm?' dm':'')+'" style="background:'+T[1]+'"><svg viewBox="0 0 20 20">'+T[2]+'</svg></div>',iconSize:[28,28],iconAnchor:[14,14],popupAnchor:[0,-14]});}
+const nl=t=>esc(t||'').replace(/\n/g,'<br>');
+function pinView(p){const T=PT[p.tur]||PT.not;return '<div class="pp"><h2>'+esc(p.ad||'(adsız)')+'</h2><div class="meta"><span class="badge">'+T[0]+'</span>'+(p.dm?'<span class="badge" style="background:var(--red)">Sadece DM</span>':'')+'</div>'+(p.not?'<p>'+nl(p.not)+'</p>':'<p class="empty">Not yok.</p>')+'</div>';}
+function pinForm(p){return '<div class="pp pf" data-id="'+esc(p.id)+'"><h2>Pin</h2><label>Tür<select class="pf-t">'+Object.keys(PT).map(k=>'<option value="'+k+'"'+(k===p.tur?' selected':'')+'>'+PT[k][0]+'</option>').join('')+'</select></label>'+
+ '<label>Ad<input class="pf-a" value="'+esc(p.ad||'')+'" placeholder="Pin adı"></label><label>Not<textarea class="pf-n" rows="4" placeholder="Açıklama / not">'+esc(p.not||'')+'</textarea></label>'+
+ (isDMq?'<label class="chk"><input type="checkbox" class="pf-d"'+(p.dm?' checked':'')+'> Sadece DM görsün</label>':'')+
+ '<div class="pfb"><button class="pf-s">Kaydet</button><button class="pf-x">Sil</button><button class="pf-c">İptal</button></div></div>';}
+function renderPins(){pinLayer.clearLayers();Object.keys(pinMk).forEach(k=>delete pinMk[k]);
+  if(!pinOn&&mode!=='pin')return;
+  PINS.forEach(p=>{if(p.dm&&!isDMq)return;if(!pinVis[p.tur]&&!newPins.has(p.id))return;
+    const m=L.marker(px(p.x,p.y),{icon:pinIcon(p),draggable:mode==='pin',zIndexOffset:600,keyboard:false});
+    m.bindPopup(()=>mode==='pin'?pinForm(p):pinView(p),{maxWidth:320,minWidth:230,autoPanPaddingTopLeft:[innerWidth>700?340:30,30]});
+    m.on('dragend',()=>{const l=m.getLatLng();p.x=Math.round(l.lng*K-OX);p.y=Math.round(-l.lat*K-OY);savePins();});
+    m.addTo(pinLayer);pinMk[p.id]=m;});}
+function addPinAt(ll){const p={id:'p'+Date.now().toString(36),tur:pinType,ad:'',not:'',x:Math.round(ll.lng*K-OX),y:Math.round(-ll.lat*K-OY),dm:false};PINS.push(p);newPins.add(p.id);renderPins();setTimeout(()=>pinMk[p.id]&&pinMk[p.id].openPopup(),30);}
+map.on('popupopen',e=>{const f=e.popup.getElement().querySelector('.pf');if(!f)return;const id=f.dataset.id;const p=PINS.find(x=>x.id===id);if(!p)return;
+  f.querySelector('.pf-s').onclick=()=>{p.tur=f.querySelector('.pf-t').value;p.ad=f.querySelector('.pf-a').value.trim();p.not=f.querySelector('.pf-n').value.trim();const d=f.querySelector('.pf-d');p.dm=d?d.checked:false;newPins.delete(id);savePins();map.closePopup();renderPins();toast('Pin kaydedildi');};
+  const del=f.querySelector('.pf-x');let armed=false;del.onclick=()=>{if(!armed){armed=true;del.textContent='Emin misin?';return;}PINS=PINS.filter(x=>x.id!==id);newPins.delete(id);savePins();map.closePopup();renderPins();};
+  f.querySelector('.pf-c').onclick=()=>{if(newPins.has(id)){PINS=PINS.filter(x=>x.id!==id);newPins.delete(id);}map.closePopup();renderPins();};});
+map.on('popupclose',e=>{const f=e.popup.getElement()&&e.popup.getElement().querySelector('.pf');if(f&&newPins.has(f.dataset.id)){const id=f.dataset.id;PINS=PINS.filter(x=>x.id!==id);newPins.delete(id);setTimeout(renderPins,0);}});
+document.getElementById('pinTypes').innerHTML=Object.keys(PT).map(k=>'<button class="btn sm'+(k===pinType?' on':'')+'" data-k="'+k+'"><span class="sw" style="background:'+PT[k][1]+'"></span>'+PT[k][0]+'</button>').join('');
+document.getElementById('pinTypes').onclick=e=>{const b=e.target.closest('button');if(!b)return;pinType=b.dataset.k;[...document.querySelectorAll('#pinTypes .btn')].forEach(x=>x.classList.toggle('on',x===b));};
+function drawPinLegend(){const el=document.getElementById('plegend');const anyOn=Object.keys(PT).some(k=>pinVis[k]);el.innerHTML='<span data-k="__all" style="font-weight:bold;text-decoration:underline">'+(anyOn?'Hepsini kapat':'Hepsini aç')+'</span>'+Object.keys(PT).map(k=>'<span data-k="'+k+'" class="'+(pinVis[k]?'':'off')+'"><i style="background:'+PT[k][1]+'"></i>'+PT[k][0]+'</span>').join('');el.classList.toggle('show',pinOn);}
+document.getElementById('plegend').onclick=e=>{const s=e.target.closest('span');if(!s)return;if(s.dataset.k==='__all'){const on=!Object.keys(PT).some(k=>pinVis[k]);Object.keys(PT).forEach(k=>pinVis[k]=on);}else pinVis[s.dataset.k]=!pinVis[s.dataset.k];drawPinLegend();renderPins();};
+function togglePins(){pinOn=!pinOn;document.getElementById('bPinV').classList.toggle('on',pinOn);drawPinLegend();renderPins();}
+document.getElementById('bPinV').onclick=togglePins;document.getElementById('bPinV').classList.add('on');
+document.getElementById('bPin').onclick=()=>setMode('pin');
+document.getElementById('pExp').onclick=()=>{ioMode='pexp';document.getElementById('ioT').textContent='Pin verisi (kopyalayın ve bana gönderin):';ioA.value=JSON.stringify(exportPins());io.classList.add('show');ioA.select();};
+document.getElementById('pImp').onclick=()=>{ioMode='pimp';document.getElementById('ioT').textContent='Pin JSON\'unu yapıştırıp Uygula\'ya basın:';ioA.value='';io.classList.add('show');};
+document.getElementById('pRst').onclick=()=>{try{localStorage.removeItem(PKEY);}catch(e){}loadPins();renderPins();toast('Pinler başlangıç verisine döndü');};
+drawPinLegend();renderPins();
 // --- klavye kısayolları
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;
   const k=e.key.toLowerCase();
-  if(k==='e')setMode('edit');else if(k==='t')setMode('travel');else if(k==='h')toggleHex();else if(k==='r')toggleReg();
+  if(k==='e')setMode('edit');else if(k==='t')setMode('travel');else if(k==='h')toggleHex();else if(k==='r')toggleReg();else if(k==='p')setMode('pin');else if(k==='n')togglePins();
   else if(k==='escape'){document.getElementById('io').classList.remove('show');if(mode==='travel'){P.s=P.e=null;P.path=[];renderTravel();}}});
 // popup actions
 map.on('popupopen',e=>{const n=e.popup.getElement();n.querySelectorAll('.act button').forEach(b=>b.onclick=()=>{const s=DATA.yerlesimler.find(x=>x.id===b.dataset.id);if(!s||!s.hex)return;if(mode!=='travel')setMode('travel');if(P.method!=='auto')setMethod('auto');if(b.dataset.a==='start'){P.s=s.hex;P.e=null;}else{if(!P.s){P.s=s.hex;}else P.e=s.hex;}renderTravel();map.closePopup();});});
@@ -368,7 +439,7 @@ map.on('popupopen',e=>{const n=e.popup.getElement();n.querySelectorAll('.act but
 const io=document.getElementById('io'),ioA=document.getElementById('ioA');let ioMode='';
 document.getElementById('eExp').onclick=()=>{ioMode='exp';document.getElementById('ioT').textContent='Arazi ve yol verisi (kopyalayın):';ioA.value=JSON.stringify(exportData());io.classList.add('show');ioA.select();};
 document.getElementById('eImp').onclick=()=>{ioMode='imp';document.getElementById('ioT').textContent='Verilen JSON\'u yapıştırıp Uygula\'ya basın:';ioA.value='';io.classList.add('show');};
-document.getElementById('ioOk').onclick=()=>{if(ioMode==='imp'){try{applyData(JSON.parse(ioA.value));saveLocal();refreshHex();toast('İçe aktarıldı');}catch(err){toast('Geçersiz JSON');return;}}io.classList.remove('show');};
+document.getElementById('ioOk').onclick=()=>{if(ioMode==='pimp'){try{const j=JSON.parse(ioA.value);PINS=(j.pins||j);savePins();renderPins();toast('Pinler içe aktarıldı');}catch(err){toast('Geçersiz JSON');return;}}if(ioMode==='imp'){try{applyData(JSON.parse(ioA.value));saveLocal();refreshHex();toast('İçe aktarıldı');}catch(err){toast('Geçersiz JSON');return;}}io.classList.remove('show');};
 document.getElementById('ioX').onclick=()=>io.classList.remove('show');
 document.getElementById('eRst').onclick=()=>{loadBase();try{localStorage.removeItem(LS);}catch(e){}refreshHex();toast('Başlangıç verisine dönüldü');};
 // test/share: ?t=a,b
