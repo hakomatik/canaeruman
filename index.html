@@ -33,6 +33,22 @@ html,body{height:100%;margin:0;background:var(--bg);font-family:Georgia,'Palatin
 #toggle{display:none;position:absolute;z-index:1001;top:12px;left:12px;background:rgba(24,20,14,.93);color:var(--gold);border:1px solid var(--gold2);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
 #pclose{display:none}
 @media(max-width:700px){#pclose{display:block;margin:10px 14px 0 auto;background:none;border:1px solid var(--gold2);color:var(--gold);border-radius:6px;padding:4px 10px;font:inherit;font-size:12px}#panel{width:calc(100% - 24px);max-height:55%}#panel.hide{display:none}#toggle{display:block}#panel:not(.hide)~#toggle{display:none}}
+
+/* mobile ring menu */
+#fab,#ring{display:none}
+@media(max-width:700px){
+#toggle{display:none!important}
+#panel #tools>.btns{display:none}
+#fab{display:flex;position:absolute;z-index:1100;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;margin-left:-29px;border-radius:50%;align-items:center;justify-content:center;background:var(--gold);color:#241a08;border:2px solid #fff3c4;box-shadow:0 4px 16px rgba(0,0,0,.6);font-size:26px;line-height:1;transition:transform .25s}
+#fab.open{transform:rotate(45deg)}
+#ring{display:block;position:absolute;z-index:1099;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));width:0;height:0;pointer-events:none}
+#ring button{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;left:0;top:0;border-radius:50%;border:1px solid var(--gold2);background:rgba(24,20,14,.96);color:var(--parch);font:inherit;box-shadow:0 3px 12px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transform:translate(0,-29px) scale(.3);transition:transform .25s,opacity .2s;pointer-events:none;padding:0}
+#ring button b{font-size:17px;line-height:1;color:var(--gold)}#ring button span{font-size:8.5px;margin-top:2px}
+#ring button.on{background:var(--gold);color:#241a08}#ring button.on b{color:#241a08}
+#ring.open button{opacity:1;pointer-events:auto;transform:translate(var(--x),var(--y)) scale(1)}
+#panel.tonly{top:auto;bottom:calc(98px + env(safe-area-inset-bottom));max-height:42%;overflow:auto}
+#panel.tonly>:not(#tools){display:none}
+}
 /* markers */
 
 .mk i{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,236,170,.0);background:rgba(255,230,140,.0);transition:all .15s;cursor:pointer}
@@ -145,6 +161,8 @@ kbd{font:inherit;font-size:10px;opacity:.7;border:1px solid currentColor;border-
     </div>
   </div>
 </aside>
+<button id="fab" aria-label="Menü">+</button>
+<div id="ring"></div>
 <button id="toggle" onclick="document.getElementById('panel').classList.remove('hide')">☰ Yerleşimler</button>
 <div id="io"><div id="ioT" style="margin-bottom:6px"></div><textarea id="ioA" spellcheck="false"></textarea><div class="btns" style="margin-top:6px"><button class="btn sm" id="ioOk">Uygula</button><button class="btn sm" id="ioX">Kapat</button></div></div>
 <div id="toast"></div>
@@ -450,6 +468,27 @@ if(/[?&]sim/.test(location.search)){setMode('travel');setMethod('draw');const pt
  const tgt=cont.querySelector('.leaflet-tile-pane')||cont;
  const a=pt(11,5),b=pt(11,9),c=pt(14,13);tgt.dispatchEvent(new MouseEvent('mousedown',Object.assign({bubbles:true,cancelable:true,button:0,view:window},a)));
  fire('mousemove',pt(11,7));fire('mousemove',b);fire('mousemove',c);fire('mouseup',c);}
+
+(function(){
+var mq=window.matchMedia('(max-width:700px)'),fab=document.getElementById('fab'),ring=document.getElementById('ring'),panel=document.getElementById('panel');
+var items=[['L','Liste',null],['H','Hex','bHex'],['T','Seyahat','bTrv'],['R','Bölge','bReg'],['P','Pin Ekle','bPin'],['N','Pinler','bPinV'],['E','Düzenle','bEdt']];
+var R=108;
+items.forEach(function(it,i){var ang=Math.PI-i*Math.PI/(items.length-1);var b=document.createElement('button');b.dataset.o=it[2]||'';
+ b.style.setProperty('--x',Math.round(Math.cos(ang)*R)+'px');b.style.setProperty('--y',Math.round(-Math.sin(ang)*R-30)+'px');
+ b.innerHTML='<b>'+(it[0]==='L'?'\u2630':it[0])+'</b><span>'+it[1]+'</span>';ring.appendChild(b);});
+function closeRing(){ring.classList.remove('open');fab.classList.remove('open');}
+function sheet(){if(!mq.matches){panel.classList.remove('tonly');return;}
+ var act=['bTrv','bEdt','bPin','bReg'].some(function(id){return document.getElementById(id).classList.contains('on');});
+ if(act){panel.classList.add('tonly');panel.classList.remove('hide');}else if(panel.classList.contains('tonly')){panel.classList.remove('tonly');panel.classList.add('hide');}}
+function sync(){[].forEach.call(ring.children,function(b){if(b.dataset.o)b.classList.toggle('on',document.getElementById(b.dataset.o).classList.contains('on'));});sheet();}
+fab.onclick=function(e){e.stopPropagation();var o=!ring.classList.contains('open');ring.classList.toggle('open',o);fab.classList.toggle('open',o);};
+ring.onclick=function(e){e.stopPropagation();var b=e.target.closest('button');if(!b)return;closeRing();
+ if(!b.dataset.o){panel.classList.remove('tonly');panel.classList.toggle('hide',!panel.classList.contains('hide'));return;}
+ document.getElementById(b.dataset.o).click();setTimeout(sync,0);};
+map.on('click',closeRing);
+['bHex','bTrv','bReg','bPin','bPinV','bEdt'].forEach(function(id){new MutationObserver(sync).observe(document.getElementById(id),{attributes:true,attributeFilter:['class']});});
+if(mq.addEventListener)mq.addEventListener('change',sync);sync();
+})();
 if(/[?&]regions/.test(location.search))toggleReg();
 if(/[?&]hexon/.test(location.search))toggleHex();})();
 setTimeout(function(){map.invalidateSize();fixMin();if(innerWidth<=700)map.fitBounds(land,{animate:false});},60);
